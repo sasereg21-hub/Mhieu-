@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUẢN TRỊ VIÊN - XPS SHOP 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;800&display=swap');
+        body { background: #0b0b0f; color: #e2e8f0; font-family: 'Lexend', sans-serif; }
+        .admin-card { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 20px; }
+        .status-badge { padding: 2px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+
+    <div class="max-w-6xl mx-auto">
+        <div class="flex flex-col md:flex-row justify-between items-center mb-10 gap-4">
+            <div>
+                <h1 class="text-3xl font-black italic text-red-500 uppercase">Hệ Thống <span class="text-white">Quản Trị</span></h1>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-widest">Chào mừng quay trở lại, Admin Hiếu</p>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="location.reload()" class="bg-white/5 hover:bg-white/10 p-4 rounded-2xl transition"><i class="fa-solid fa-rotate"></i></button>
+                <div class="bg-red-600 px-6 py-4 rounded-2xl shadow-lg shadow-red-500/20">
+                    <p class="text-[10px] font-bold opacity-80 uppercase">Tổng dòng tiền</p>
+                    <p id="total-money" class="text-xl font-black italic">0đ</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <div class="lg:col-span-1 space-y-6">
+                <div class="admin-card p-6">
+                    <h3 class="text-sm font-black uppercase mb-6 text-red-500"><i class="fa-solid fa-bolt mr-2"></i> Cộng Tiền Nhanh</h3>
+                    <div class="space-y-4">
+                        <input type="text" id="adm-user" placeholder="Nhập tên tài khoản..." class="w-full bg-black/40 border border-white/10 p-4 rounded-xl outline-none focus:border-red-500">
+                        <input type="number" id="adm-amount" placeholder="Số tiền cần cộng..." class="w-full bg-black/40 border border-white/10 p-4 rounded-xl outline-none focus:border-red-500">
+                        <button onclick="addMoney()" class="w-full bg-green-600 hover:bg-green-700 py-4 rounded-xl font-black uppercase italic transition">Xác Nhận Cộng</button>
+                    </div>
+                </div>
+
+                <div class="admin-card p-6">
+                    <h3 class="text-sm font-black uppercase mb-6 text-blue-500"><i class="fa-solid fa-users mr-2"></i> User Gần Đây</h3>
+                    <div id="user-list" class="space-y-3 max-h-[300px] overflow-y-auto">
+                        </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2">
+                <div class="admin-card p-6 min-h-[500px]">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-sm font-black uppercase text-yellow-500"><i class="fa-solid fa-envelope-open-text mr-2"></i> Danh Sách Thẻ Chờ Duyệt</h3>
+                        <button onclick="clearHistory()" class="text-[10px] text-gray-500 hover:text-red-500 underline">Xóa toàn bộ lịch sử</button>
+                    </div>
+
+                    <div id="card-queue" class="space-y-4">
+                        </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- TẢI DỮ LIỆU ---
+        function loadData() {
+            const users = JSON.parse(localStorage.getItem('usersList')) || {};
+            const cards = JSON.parse(localStorage.getItem('cardQueue')) || [];
+            
+            // 1. Cập nhật tổng tiền
+            let total = 0;
+            Object.values(users).forEach(u => total += u.balance);
+            document.getElementById('total-money').innerText = total.toLocaleString() + 'đ';
+
+            // 2. Hiển thị danh sách User
+            const userBox = document.getElementById('user-list');
+            userBox.innerHTML = '';
+            Object.values(users).reverse().slice(0, 10).forEach(u => {
+                userBox.innerHTML += `
+                    <div class="flex justify-between items-center p-3 bg-white/5 rounded-xl">
+                        <span class="text-xs font-bold">${u.username}</span>
+                        <span class="text-xs text-green-500 font-black">${u.balance.toLocaleString()}đ</span>
+                    </div>
+                `;
+            });
+
+            // 3. Hiển thị hàng chờ Duyệt Thẻ
+            const cardBox = document.getElementById('card-queue');
+            cardBox.innerHTML = '';
+            
+            if (cards.length === 0) {
+                cardBox.innerHTML = '<div class="text-center py-20 text-gray-600 italic">Hiện không có yêu cầu nạp thẻ nào...</div>';
+            }
+
+            cards.reverse().forEach((c, index) => {
+                const isPending = c.status === 'pending';
+                cardBox.innerHTML += `
+                    <div class="bg-black/40 border border-white/5 p-5 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-3 mb-2">
+                                <span class="font-black text-red-500 uppercase">${c.user}</span>
+                                <span class="status-badge ${isPending ? 'bg-yellow-500/20 text-yellow-500' : 'bg-green-500/20 text-green-500'}">
+                                    ${isPending ? 'Đang chờ' : 'Đã duyệt'}
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] text-gray-400 font-bold uppercase">
+                                <p>Loại: <span class="text-white">${c.type}</span></p>
+                                <p>Mệnh giá: <span class="text-yellow-500">${c.amount.toLocaleString()}đ</span></p>
+                                <p>Seri: <span class="text-white">${c.seri}</span></p>
+                                <p>Mã PIN: <span class="text-white">${c.pin}</span></p>
+                            </div>
+                            <p class="text-[9px] text-gray-600 mt-2 italic">${c.time}</p>
+                        </div>
+                        ${isPending ? `
+                            <div class="flex gap-2 shrink-0">
+                                <button onclick="approveCard(${c.id})" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-xl font-black text-[10px] uppercase transition">Duyệt & Cộng Tiền</button>
+                                <button onclick="rejectCard(${c.id})" class="bg-white/5 hover:bg-red-500 text-white px-4 py-3 rounded-xl transition"><i class="fa-solid fa-trash-can"></i></button>
+                            </div>
+                        ` : `
+                            <div class="text-green-500 font-bold text-xs italic"><i class="fa-solid fa-circle-check mr-1"></i> Giao dịch hoàn tất</div>
+                        `}
+                    </div>
+                `;
+            });
+        }
+
+        // --- HÀNH ĐỘNG ADMIN ---
+        function addMoney() {
+            const username = document.getElementById('adm-user').value.trim();
+            const amount = parseInt(document.getElementById('adm-amount').value);
+            let users = JSON.parse(localStorage.getItem('usersList')) || {};
+
+            if (!users[username]) return Swal.fire('Lỗi', 'Người dùng không tồn tại!', 'error');
+            if (isNaN(amount)) return Swal.fire('Lỗi', 'Vui lòng nhập số tiền hợp lệ!', 'error');
+
+            users[username].balance += amount;
+            localStorage.setItem('usersList', JSON.stringify(users));
+            
+            // Đồng bộ session nếu Admin đang nạp cho chính mình
+            let session = JSON.parse(localStorage.getItem('userSession'));
+            if(session && session.username === username) {
+                session.balance = users[username].balance;
+                localStorage.setItem('userSession', JSON.stringify(session));
+            }
+
+            Swal.fire('Thành công', `Đã cộng ${amount.toLocaleString()}đ cho ${username}`, 'success');
+            loadData();
+        }
+
+        function approveCard(id) {
+            let cards = JSON.parse(localStorage.getItem('cardQueue')) || [];
+            let users = JSON.parse(localStorage.getItem('usersList')) || {};
+            
+            const cardIdx = cards.findIndex(c => c.id === id);
+            if (cardIdx > -1) {
+                const card = cards[cardIdx];
+                
+                if (users[card.user]) {
+                    users[card.user].balance += card.amount;
+                    card.status = 'success';
+                    
+                    localStorage.setItem('usersList', JSON.stringify(users));
+                    localStorage.setItem('cardQueue', JSON.stringify(cards));
+                    
+                    // Phát tín hiệu đồng bộ
+                    localStorage.setItem('sync_signal', Date.now());
+                    
+                    Swal.fire('Thành công', 'Đã duyệt thẻ và cộng tiền!', 'success');
+                    loadData();
+                }
+            }
+        }
+
+        function rejectCard(id) {
+            let cards = JSON.parse(localStorage.getItem('cardQueue')) || [];
+            cards = cards.filter(c => c.id !== id);
+            localStorage.setItem('cardQueue', JSON.stringify(cards));
+            loadData();
+        }
+
+        function clearHistory() {
+            Swal.fire({
+                title: 'Xóa toàn bộ?',
+                text: "Lịch sử nạp thẻ sẽ biến mất vĩnh viễn!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ff3e3e',
+                confirmButtonText: 'Đồng Ý Xóa'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    localStorage.setItem('cardQueue', JSON.stringify([]));
+                    loadData();
+                }
+            })
+        }
+
+        // Lắng nghe thay đổi từ tab Shop
+        window.addEventListener('storage', loadData);
+        window.onload = loadData;
+    </script>
+</body>
+</html>
